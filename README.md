@@ -28,8 +28,8 @@ accounts, no sending, no uploads. Everything runs locally in your browser.
   locally to a `data:` URL — nothing leaves your device).
 - `</>` **Source view** — one tap shows the raw `.eml`.
 - ☰ **Family menu** · 🫥 **auto-hiding header** · 🎨 **pick any background color**.
-- 🪶 **One file, no build** — `index.html` is self-contained and works offline,
-  even from `file://`.
+- 🪶 **No build** — `index.html`, `app.js`, and `eml-core.js` are self-contained and
+  work offline, even from `file://`.
 - 📊 **Privacy-friendly analytics** — self-hosted, cookieless
   [Plausible](https://plausible.io/); your messages never leave your device.
 
@@ -42,8 +42,9 @@ asks you to **Save As → .eml** first. (Planned.)
 
 ## Quick start
 
-**Just open it.** Download [`index.html`](index.html), double-click it — no
-server, no build, no internet needed.
+**Just open it.** Download this repository (**Code → Download ZIP**), unzip it, and
+double-click `index.html` — no server, no build, no internet needed. Keep `eml-core.js`
+and `app.js` beside `index.html`; the page needs all three. Or serve the folder:
 
 ```sh
 python3 -m http.server 8080   # then open http://localhost:8080
@@ -58,7 +59,8 @@ domain **eml-viewer.us** under the project's Custom domains tab.
 
 ## How it works
 
-Everything is in [`index.html`](index.html): a small, dependency-free MIME parser
+The page is in [`index.html`](index.html), the app logic is in [`app.js`](app.js), and the
+message parsing is in [`eml-core.js`](eml-core.js): a small, dependency-free MIME parser
 (headers, multipart, base64 / quoted-printable, charset via `TextDecoder`,
 RFC 2047 encoded-words) plus the auth-header analysis, both written for this
 project. [highlight.js](https://github.com/highlightjs/highlight.js) is inlined
