@@ -156,7 +156,7 @@ check("head links (manifest + favicon.ico)", idx.includes('rel="manifest"') && i
 
 // External-resource network noise (analytics offline) is allowed; CSP
 // violations are worded "Refused to ..." and still fail.
-const ALLOW = [/plausible/i, /thompsonblack/i, /net::ERR/i, /Failed to load resource/i];
+const ALLOW = [/plausible/i, /net::ERR/i, /Failed to load resource/i];
 const real = errs.filter((e) => !ALLOW.some((re) => re.test(e)));
 check("no unexpected console/CSP errors", real.length === 0, real[0]);
 
