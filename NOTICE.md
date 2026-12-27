@@ -32,3 +32,11 @@ The "JetBrains Mono" font in fonts/ (subset) is Copyright (c) 2020 The
 JetBrains Mono Project Authors, licensed under the SIL Open Font License,
 Version 1.1. The full license text is in fonts/OFL.txt
 (https://github.com/JetBrains/JetBrainsMono).
+
+---
+
+test/fixtures/plausible-script.manual.min.js is a copy of the Plausible tracker
+script, used only by the tests. Copyright (c) 2020 Plausible Insights OÜ,
+licensed under the MIT License. The full license text is in
+test/fixtures/plausible-script.LICENSE.txt
+(https://github.com/plausible/analytics/tree/master/tracker).
