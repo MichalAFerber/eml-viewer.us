@@ -83,8 +83,10 @@ cryptographic verification.
 | [highlight.js](https://github.com/highlightjs/highlight.js) | 11.9.0 | BSD-3-Clause |
 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (subset, `fonts/`) | 2.304 | SIL OFL-1.1 |
 
-The MIME parser and auth analysis are original to this project. Envelope icon
-by the author. Analytics by [Plausible](https://plausible.io/).
+The MIME parser and auth analysis are original to this project. The
+envelope icon is from [vscode-icons](https://github.com/vscode-icons/vscode-icons).
+It shows the Microsoft Outlook logo, a trademark of Microsoft. Analytics by
+[Plausible](https://plausible.io/).
 
 ## License
 
