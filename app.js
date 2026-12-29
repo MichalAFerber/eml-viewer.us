@@ -333,22 +333,37 @@
   // ---------- View orchestration ----------
   var emlMsg = null;
 
-  // Reflect the loaded file's name into the URL (?name=), so a bookmarked or
-  // shared link says what was being viewed. history.replaceState only, and
-  // URLSearchParams does its own percent-encoding — this never touches the
-  // DOM, so it carries no XSS risk on its own. The value becomes untrusted
-  // input again the moment it is read back (see the on-load block near the
-  // bottom of this script), and that path must stay textContent-only.
-  function syncQueryName(name){
+  // The name of a file or in a link, made fit to show: no control characters, nothing that
+  // reverses the reading order (U+202E and its kin make "gpj.exe" look like "exe.jpg"), and not
+  // endless. A name made only of blanks, some of which don't count as spaces, comes back empty.
+  function short(name){
+    var s = String(name == null ? "" : name)
+      .replace(/[\t\r\n\u2028\u2029]+/g, " ")
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "")
+      .trim();
+    if (!/[^\s\p{Default_Ignorable_Code_Point}\u2800]/u.test(s)) return "";
+    return s.length > 100 ? s.slice(0, 100).replace(/[\ud800-\udbff]$/, "") + "…" : s;
+  }
+
+  // Put the loaded file's name in the address (#name=), so a bookmarked or shared link says
+  // what was being viewed. It goes after the "#" because a browser never sends that part to
+  // the server. The name becomes a stranger's words again the moment it is read back (see the
+  // on-load block near the bottom of this script), and that path must stay textContent-only.
+  function syncLinkName(name){
     var url = new URL(location.href);
-    if (name) url.searchParams.set("name", name);
-    else url.searchParams.delete("name");
+    url.searchParams.delete("name");                           // an older link's ?name=
+    url.hash = short(name) ? "name=" + encodeURIComponent(short(name)) : "";
     history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }
+  function fromLink(key){                                      // ⚠️ stranger-controlled — textContent only
+    var m = new RegExp("[#&]" + key + "=([^&]*)").exec(location.hash);
+    try { return m && short(decodeURIComponent(m[1])); } catch (_) { return ""; }  // a malformed %-escape must not abort the receiver
   }
 
   function show(text, name){
     currentName = name || "";
-    syncQueryName(currentName);
+    syncLinkName(currentName);
     rawText = String(text || "");
     emlMsg = null; parseErr = ""; codeBuiltFor = null; dataBuilt = false;
     try { emlMsg = EMLCORE.parseEml(rawText); }
@@ -356,7 +371,7 @@
     hasRendered = !!emlMsg && !parseErr;
 
     empty.hidden = true;
-    var ttl = (emlMsg && emlMsg.subject) ? emlMsg.subject : (name || BASE_TITLE);
+    var ttl = (emlMsg && emlMsg.subject) ? emlMsg.subject : (short(name) || BASE_TITLE);
     docTitle.textContent = ttl;
     doc.title = (ttl && ttl !== BASE_TITLE) ? ttl + " — " + BASE_TITLE : BASE_TITLE;
     body.classList.add("viewing");
@@ -509,9 +524,9 @@
   }
   function showMsgNotice(name){
     currentName = name || ""; rawText = ""; emlMsg = null; hasRendered = false; dataBuilt = true;
-    syncQueryName(currentName);
+    syncLinkName(currentName);
     empty.hidden = true; body.classList.add("viewing");
-    docTitle.textContent = name || BASE_TITLE; doc.title = BASE_TITLE;
+    docTitle.textContent = short(name) || BASE_TITLE; doc.title = BASE_TITLE;
     btnView.hidden = true; btnFormat.hidden = true;
     codeView.hidden = true; dataView.hidden = false; dataView.innerHTML = ""; dataView.className = "dataview eml";
     var box = el("div", "msg-notice");
@@ -523,7 +538,7 @@
   }
   function readFile(file){
     if (!file) return;
-    if (!isAccepted(file.name)){ if (!familyRoute(file)) toast("“" + file.name + "” isn’t a supported email file"); return; }
+    if (!isAccepted(file.name)){ if (!familyRoute(file)) toast("“" + short(file.name) + "” isn’t a supported email file"); return; }
     var reader = new FileReader();
     reader.onload = function(e){
       var buf = new Uint8Array(e.target.result);
@@ -564,7 +579,7 @@
   }
   function clearAll(){
     rawText = ""; currentName = ""; _renderKind = ""; _parsed = null; parseErr = "";
-    syncQueryName("");
+    syncLinkName("");
     dataBuilt = false; codeBuiltFor = null; beautified = false; beautifyCache = null; hasRendered = false;
     dataView.hidden = true; dataView.innerHTML = "";
     codeView.hidden = true; codeInner.textContent = ""; codeInner.className = "hljs"; gutter.textContent = "";
@@ -716,12 +731,14 @@
   // ---------- Family router (§6.10): sibling-viewer redirect offer + in-browser hand-off ----------
         /* FV-MAP-START — generated from family-map.json (canonical); deep-equality enforced by the harness */
     var FAMILY = {
+      apk:      { domain:"apk-viewer.us"       , label:"APK Viewer"       , kind:"an Android app" },
       audio:    { domain:"audio-viewer.us"     , label:"Audio Viewer"     , kind:"an audio file" },
       cert:     { domain:"cert-viewer.us"      , label:"Cert Viewer"      , kind:"a certificate" },
       data:     { domain:"data-viewer.us"      , label:"Data Viewer"      , kind:"a data file" },
       docx:     { domain:"docx-viewer.us"      , label:"DOCX Viewer"      , kind:"a Word document" },
       eml:      { domain:"eml-viewer.us"       , label:"EML Viewer"       , kind:"an email file" },
       epub:     { domain:"epub-viewer.us"      , label:"EPUB Viewer"      , kind:"an e-book" },
+      exe:      { domain:"exe-viewer.us"       , label:"EXE Viewer"       , kind:"a Windows program" },
       html:     { domain:"html-viewer.us"      , label:"HTML Viewer"      , kind:"a web or source-code file" },
       image:    { domain:"image-viewer.us"     , label:"Image Viewer"     , kind:"an image" },
       log:      { domain:"log-viewer.us"       , label:"Log Viewer"       , kind:"a log file" },
@@ -735,6 +752,10 @@
     var FAMILY_HUB = "file-viewer.us";
     var FAMILY_NAMES = {"robots.txt":"html"};
     var FAMILY_MAP = {
+      // apk
+      apk:"apk",
+      // exe
+      exe:"exe", dll:"exe",
       // sheets
       "123":"sheets", xlsx:"sheets", xlsm:"sheets", xlsb:"sheets", xls:"sheets", xlt:"sheets", xltx:"sheets", xltm:"sheets",
       xlam:"sheets", ods:"sheets", fods:"sheets", dif:"sheets", prn:"sheets", dbf:"sheets", numbers:"sheets", xlml:"sheets",
@@ -814,7 +835,7 @@
     var t = FAMILY[key];
     // ⁨…⁩ (FSI…PDI) bidi-isolate the untrusted name so U+202E-style
     // overrides can't visually reorder the sentence.
-    id("routeMsg").textContent = "“⁨" + file.name + "⁩” looks like " + t.kind + " — it belongs to " + t.label + ".";
+    id("routeMsg").textContent = "“⁨" + short(file.name) + "⁩” looks like " + t.kind + " — it belongs to " + t.label + ".";
     id("routeGo").textContent = "Open " + t.domain + " ↗";
     id("routeSub").textContent = "Your file stays on this device — nothing is uploaded.";
     id("routeGo").disabled = false;
@@ -832,7 +853,7 @@
     if (!routeFile || id("routeGo").disabled) return;               // no double-fire
     cancelHandoff();
     var t = FAMILY[routeKey], origin = "https://" + t.domain, file = routeFile;
-    var w = window.open(origin + "/#fvh=" + encodeURIComponent(file.name));
+    var w = window.open(origin + "/#fvh=" + encodeURIComponent(short(file.name)));
     if (!w){ id("routeSub").textContent = "Couldn’t open the tab — allow pop-ups for this site and try again."; return; }
     id("routeGo").disabled = true;
     var h = {};
@@ -860,10 +881,8 @@
       e.source.postMessage({ type:"fv-ack" }, e.origin);      // ack = received and handed to the loader
     }
   });
-  var fvh = /[#&]fvh=([^&]*)/.exec(location.hash);
-  if (fvh){
-    var fvhName = fvh[1];                                   // ⚠️ stranger-controlled — textContent only
-    try { fvhName = decodeURIComponent(fvhName); } catch (_) {}  // malformed %-escapes must not abort the receiver
+  var fvhName = fromLink("fvh");
+  if (fvhName != null){
     history.replaceState(null, "", location.pathname + location.search);  // always clear, opener or not
     if (window.opener){
       try { window.opener.postMessage({ type:"fv-ready" }, "*"); } catch(_){}
@@ -871,27 +890,22 @@
       var fvhSub = empty.querySelector(".empty-sub");   // SHOULD: show the pending hand-off; revert after ~10 s
       if (fvhSub){
         var fvhSubText = fvhSub.textContent;
-        fvhSub.textContent = "Receiving \u201C\u2068" + fvhName + "\u2069\u201D\u2026";   // textContent only; FSI…PDI isolate the name
+        fvhSub.textContent = "Receiving a file…";   // not its name, which is a stranger’s words
         setTimeout(function(){ fvhSub.textContent = fvhSubText; }, 10000);
       }
     }
   }
 
   // A bookmarked or shared link can carry the name of the file last viewed
-  // (?name=, set by syncQueryName above). No content is ever recoverable
-  // from a name alone — this only labels the empty state, and it never
-  // fetches or renders anything on the strength of it. Skipped when an
-  // #fvh hand-off is already customizing the same element.
-  if (!fvh && !currentName){
-    var qName = new URLSearchParams(location.search).get("name");
-    if (qName){
+  // (#name=, set by syncLinkName above, or ?name= in an older link). The empty
+  // page says only that there was a file: the name is whatever a stranger
+  // typed, so it is never shown.
+  // Skipped when an #fvh hand-off is already customizing the same element.
+  if (fvhName == null && !currentName){
+    if (fromLink("name") || short(new URLSearchParams(location.search).get("name"))){
       var lastSub = empty.querySelector(".empty-sub");
       if (lastSub){
-        // Display-only, and it must stay that way: this string is read
-        // straight from the URL, so it is exactly as stranger-controlled as
-        // fvhName above. No fact is asserted about whether anyone actually
-        // viewed it — only that the link names it.
-        lastSub.textContent = "This link was shared for “⁨" + qName + "⁩”.";
+        lastSub.textContent = "This link was shared for a file. The file isn’t in the link, so open your own copy.";
       }
     }
   }
