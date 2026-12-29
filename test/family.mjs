@@ -16,6 +16,7 @@ const OFFERS = [
   ["file.apk", "an Android app", "APK"],
   ["file.exe", "a Windows program", "EXE"],
   ["file.dll", "a Windows program", "EXE"],
+  ["file.dmg", "a Mac disk image", "DMG"],
 ];
 const SHARED = "This link was shared for a file. The file isn’t in the link, so open your own copy.";
 const HOSTILE = "<img src=x onerror=alert(1)>\u2069”. Your PC is infected\u202e. " + "Call now. ".repeat(40);
