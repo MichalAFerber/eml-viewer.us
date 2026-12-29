@@ -19,7 +19,7 @@ const OFFERS = [
   ["file.dmg", "a Mac disk image", "DMG"],
 ];
 const SHARED = "This link was shared for a file. The file isn’t in the link, so open your own copy.";
-const HOSTILE = "<img src=x onerror=alert(1)>\u2069”. Your PC is infected\u202e. " + "Call now. ".repeat(40);
+const HOSTILE = "<img src=x onerror=alert(1)>\u2069”. Your\u00ad\u{e0041} PC is infected\u202e. " + "Call now. ".repeat(40);
 const TRACE = /infected|call now|onerror=alert/i;
 
 export async function checkFamily({ browser, check, root, port, sample }) {
@@ -50,6 +50,31 @@ export async function checkFamily({ browser, check, root, port, sample }) {
     await page.setInputFiles("#fileInput", { name: name + extname(sample), mimeType: "", buffer });
     await page.waitForFunction(() => location.hash.startsWith("#name=") && document.body.classList.contains("viewing"));
   };
+  // The menu from the keyboard. The first keys after Escape land while it still slides away.
+  const focused = () => page.evaluate(() => document.activeElement.id || document.activeElement.textContent.trim().slice(0, 40));
+  const inMenu = () => page.evaluate(() => document.getElementById("navPanel").contains(document.activeElement));
+  const menuKeys = async (when) => {
+    await page.focus("#btnMenu");
+    await page.keyboard.press("Enter");
+    check(`keys, ${when}: Enter opens the menu and moves into it`, (await focused()) === "Home", await focused());
+    let out = "", into = "", skip = false;
+    for (const key of ["Shift+Tab", "Tab"]) for (let i = 0; i < 25; i++) {
+      await page.keyboard.press(key);
+      if (!(await inMenu()) && await page.evaluate(() => document.activeElement !== document.body)) out = key + " to " + await focused();
+    }
+    check(`keys, ${when}: Tab stays in the open menu`, !out, out);
+    await page.focus("#navPanel a");
+    await page.keyboard.press("Escape");
+    check(`keys, ${when}: Escape closes the menu and goes back to its button`, (await focused()) === "btnMenu" &&
+      await page.evaluate(() => !document.body.classList.contains("nav-open")), await focused());
+    for (const key of ["Shift+Tab", "Tab"]) for (let i = 0; i < 20; i++) {
+      await page.keyboard.press(key);
+      if (await inMenu()) into = key + " to " + await focused();
+      skip ||= (await focused()) === "Skip to content";
+    }
+    check(`keys, ${when}: a closed menu can't be tabbed into`, !into, into);
+    check(`keys, ${when}: Tab reaches the link to the content`, skip);
+  };
 
   // -- the menu
   await go("/");
@@ -65,6 +90,8 @@ export async function checkFamily({ browser, check, root, port, sample }) {
     menu.slice(1).every((i) => FAMILY[i.label.toLowerCase()]) && menu.every((i) => i.icon), JSON.stringify(menu));
   const domain = readFileSync(join(root, "index.html"), "utf8").match(/data-domain="([^"]+)"/)[1];
   check("menu: this viewer is the one marked", menu.filter((i) => i.here).map((i) => i.href).join() === `https://${domain}/`);
+
+  await menuKeys("start page");
 
   // -- files that belong to a sister
   for (const [name, kind, label] of OFFERS) {
@@ -88,6 +115,7 @@ export async function checkFamily({ browser, check, root, port, sample }) {
   check("name: a reload doesn't send it to the server", asked.length > 0 && !/Roe/.test(asked.join()), asked.join());
   check("name: the start page says a file was shared, not its name", (await start(page)) === SHARED && !/Roe/.test(await source(page)), await start(page));
   await open("Jane Roe");
+  await menuKeys("file open");
   await clear();
   check("name: Clear takes it out of the address", (await link()) === "", await link());
 
@@ -119,7 +147,7 @@ export async function checkFamily({ browser, check, root, port, sample }) {
   await page.waitForTimeout(500);
   const shown = await page.evaluate(() => ({ title: document.title, bar: document.getElementById("docTitle").textContent, tags: document.getElementById("docTitle").children.length, hash: decodeURIComponent(location.hash) }));
   check("stranger: and so it is once the file is open", shown.tags === 0 && Math.max(shown.title.length, shown.bar.length, shown.hash.length) < 130 &&
-    !/[\u2066-\u2069\u202a-\u202e]/.test(shown.title + shown.bar + shown.hash) && shown.hash.startsWith("#name=<img"), JSON.stringify(shown));
+    !/[\u00ad\u2066-\u2069\u202a-\u202e\u{e0041}]/u.test(shown.title + shown.bar + shown.hash) && shown.hash.startsWith("#name=<img"), JSON.stringify(shown));
   check("family checks: no errors, and no alert", errors.length + dialogs.length === 0, [...errors, ...dialogs].join(" | "));
 
   await ctx.close();

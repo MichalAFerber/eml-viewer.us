@@ -340,7 +340,7 @@
     var s = String(name == null ? "" : name)
       .replace(/[\t\r\n\u2028\u2029]+/g, " ")
       // eslint-disable-next-line no-control-regex
-      .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "")
+      .replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u115f\u1160\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\u3164\ufeff\uffa0\ufff0-\ufffb\u{e0000}-\u{e0fff}]|\u034f|\u17b4|\u17b5/gu, "")
       .trim();
     if (!/[^\s\p{Default_Ignorable_Code_Point}\u2800]/u.test(s)) return "";
     return s.length > 100 ? s.slice(0, 100).replace(/[\ud800-\udbff]$/, "") + "…" : s;
@@ -647,7 +647,12 @@
 
   // ---------- Hamburger flyout nav ----------
   var btnMenu = id("btnMenu"), navBackdrop = id("navBackdrop");
-  function setNav(open){ body.classList.toggle("nav-open", open); btnMenu.setAttribute("aria-expanded", open ? "true" : "false"); }
+  function setNav(open){
+    var was = body.classList.contains("nav-open");
+    body.classList.toggle("nav-open", open); btnMenu.setAttribute("aria-expanded", open ? "true" : "false");
+    id("main").inert = open; topbar.inert = open; footerEl.inert = open; doc.querySelector(".skip").inert = open; id("navPanel").inert = !open;       // Tab stays in the open menu, and out of a closed one
+    if (open) id("navPanel").querySelector("a").focus(); else if (was) btnMenu.focus();
+  }
   btnMenu.addEventListener("click", function(){ setNav(!body.classList.contains("nav-open")); });
   navBackdrop.addEventListener("click", function(){ setNav(false); });
   doc.addEventListener("keydown", function(e){
